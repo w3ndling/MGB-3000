@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Iverson — Micrographic Builder 3000</title>
+<style>
+  /* ---------------------------------------------------------------
+     BRAND FONT — ABC Repro Mono  (hosted / GitHub Pages version)
+     Put the licensed web-font files in a /fonts folder next to
+     index.html and match the filenames below to yours. Until the
+     files are present, the tool falls back to system mono cleanly.
+     LICENSING: only host these on a public repo if your ABC Repro
+     Mono license includes WEB use. A desktop-only license does not
+     cover public self-hosting — keep the fallback in that case.
+  ---------------------------------------------------------------- */
+  @font-face{
+    font-family:"ABC Repro Mono";
+    src:url("fonts/ABCReproMono-Regular.woff2") format("woff2"),
+        url("fonts/ABCReproMono-Regular.woff")  format("woff");
+    font-weight:400; font-style:normal; font-display:swap;
+  }
+  @font-face{
+    font-family:"ABC Repro Mono";
+    src:url("fonts/ABCReproMono-Medium.woff2") format("woff2"),
+        url("fonts/ABCReproMono-Medium.woff")  format("woff");
+    font-weight:500; font-style:normal; font-display:swap;
+  }
+  :root{
+    --bg:#070707; --headline:#F5F5F5; --body:#7E7E7E; --inactive:#2B2B2B;
+    --line:#1F1F1F; --surface:#0F0F0F; --mark:#F5F5F5; --grid:#0C0C0C;
+    --mono: "ABC Repro Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --gap:8px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--body);font-family:var(--mono)}
+  body{
+    min-height:100vh; padding:24px;
+    -webkit-font-smoothing:antialiased;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size:24px 24px;
+    background-position:center top;
+  }
+  .wrap{max-width:1120px;margin:0 auto}
+
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;
+    padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:24px;flex-wrap:wrap}
+  .brand{display:flex;flex-direction:row;align-items:center;gap:16px}
+  .brand svg{height:22px;width:auto;display:block;color:var(--headline)}
+  .brand .rule{width:1px;height:20px;background:var(--line)}
+  .eyebrow{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--body)}
+  .meta{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--inactive);text-align:right;line-height:1.7}
+  .meta b{color:var(--body);font-weight:400}
+
+  .console{border:1px solid var(--line);background:var(--surface);margin-bottom:24px}
+  .chead{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line)}
+  .model{font-size:11px;letter-spacing:.24em;color:var(--headline);border:1px solid var(--line);padding:4px 8px}
+  .chead .eyebrow{color:var(--body)}
+  .chead .status{margin-left:auto;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--inactive)}
+  .crow{display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap;padding:16px}
+  .crow + .crow{border-top:1px solid var(--line)}
+  .cdiv{width:1px;align-self:stretch;background:var(--line)}
+  .ctl{display:flex;flex-direction:column;gap:8px}
+  .ctl label{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--body)}
+  .ctl .val{color:var(--headline)}
+  .seg{display:flex;border:1px solid var(--line)}
+  .seg button{appearance:none;background:transparent;border:0;border-right:1px solid var(--line);
+    color:var(--body);font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    padding:8px 12px;cursor:pointer}
+  .seg button:last-child{border-right:0}
+  .seg button[aria-pressed="true"]{background:var(--headline);color:var(--bg)}
+  .knob{display:flex;align-items:center;gap:12px}
+  .knob .dial{width:52px;height:52px;cursor:ns-resize;touch-action:none;display:block;color:var(--headline)}
+  .knob .dial:focus-visible{outline:2px solid var(--headline);outline-offset:3px;border-radius:50%}
+  .knob .kmeta{display:flex;flex-direction:column;gap:3px}
+  .knob .klabel{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--body)}
+  .knob .kval{font-size:18px;line-height:1;color:var(--headline);font-variant-numeric:tabular-nums}
+  .knob .kunit{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--inactive)}
+  .spacer{flex:1}
+  .primary{appearance:none;background:var(--headline);color:var(--bg);border:0;cursor:pointer;
+    font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;padding:12px 24px}
+  .primary:active{transform:translateY(1px)}
+  .ghost{appearance:none;background:transparent;color:var(--body);border:1px solid var(--line);cursor:pointer;
+    font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;padding:11px 16px}
+  .ghost:hover{color:var(--headline);border-color:#333}
+
+  /* the field — registration-framed plotting area */
+  .field{position:relative;border:1px solid var(--line);padding:24px}
+  .field::before,.field::after,.tick{position:absolute;width:14px;height:14px;pointer-events:none}
+  .field::before{content:"";top:-1px;left:-1px;border-top:1px solid #444;border-left:1px solid #444}
+  .field::after{content:"";bottom:-1px;right:-1px;border-bottom:1px solid #444;border-right:1px solid #444}
+  .tick.tr{top:-1px;right:-1px;border-top:1px solid #444;border-right:1px solid #444}
+  .tick.bl{bottom:-1px;left:-1px;border-bottom:1px solid #444;border-left:1px solid #444}
+
+  .fieldbar{display:flex;align-items:center;gap:16px;margin-bottom:12px;flex-wrap:wrap}
+  .fieldbar .seg button{padding:6px 10px;font-size:10px}
+  .hint{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--inactive);margin-left:auto}
+  .grid{display:grid;gap:16px}
+  .grid.mini{gap:12px;justify-content:start}
+  .cell.mini{padding:12px}
+  .cell.mini .mk{display:flex;align-items:center;justify-content:center}
+  .cell.mini .mk svg{width:100%;height:100%;display:block}
+  .cell.mini.issel{border-color:var(--headline)}
+  .cell{position:relative;border:1px solid var(--line);background:var(--bg);aspect-ratio:1/1;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;transition:border-color .15s}
+  .cell:hover{border-color:#333}
+  .cell:focus-visible{outline:2px solid var(--headline);outline-offset:2px}
+  .cell svg{width:74%;height:74%;display:block}
+  .cell .sid{position:absolute;left:8px;bottom:6px;font-size:9px;letter-spacing:.12em;color:var(--inactive)}
+  .cell .pin{position:absolute;top:6px;right:6px;width:18px;height:18px;border:0;background:transparent;
+    color:var(--inactive);cursor:pointer;font-size:11px;line-height:1;opacity:0;transition:opacity .15s}
+  .cell:hover .pin,.cell .pin.on{opacity:1}
+  .cell .pin.on{color:var(--headline)}
+  .cell.enter{animation:enter .35s ease both}
+  @keyframes enter{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+  .cell .sel{position:absolute;top:6px;left:6px;width:18px;height:18px;border:1px solid var(--line);
+    background:transparent;color:var(--inactive);cursor:pointer;font-size:11px;line-height:16px;
+    opacity:0;transition:opacity .15s;padding:0;text-align:center}
+  .cell:hover .sel,.cell .sel.on{opacity:1}
+  .cell .sel.on{background:var(--headline);color:var(--bg);border-color:var(--headline)}
+
+  /* strip builder */
+  .strip{margin-top:24px;border:1px solid var(--line);background:var(--surface)}
+  .strip-head{display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding:14px 16px;border-bottom:1px solid var(--line)}
+  .strip-head .eyebrow span{color:var(--inactive);margin-left:8px}
+  .strip-actions{display:flex;gap:8px}
+  .strip-slots{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:16px}
+  .slot{position:relative;aspect-ratio:1/1;border:1px dashed var(--line);background:var(--bg);
+    display:flex;align-items:center;justify-content:center}
+  .slot.filled{border-style:solid}
+  .slot svg{width:56%;height:56%}
+  .slot .ph{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--inactive)}
+  .slot .rm{position:absolute;top:5px;right:5px;width:16px;height:16px;border:0;background:transparent;
+    color:var(--inactive);cursor:pointer;font-size:12px;line-height:1}
+  .slot .rm:hover{color:var(--headline)}
+
+  /* inspector */
+  .scrim{position:fixed;inset:0;background:rgba(7,7,7,.86);display:none;align-items:center;justify-content:center;z-index:10;padding:24px}
+  .scrim.open{display:flex}
+  .insp{width:min(520px,100%);border:1px solid var(--line);background:var(--surface)}
+  .insp .big{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--line);
+    background:var(--bg);
+    background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:24px 24px;background-position:center}
+  .insp .big svg{width:60%;height:60%}
+  .insp .bar{display:flex;gap:8px;padding:16px;flex-wrap:wrap;align-items:center}
+  .insp .bar .sid{font-size:11px;letter-spacing:.16em;color:var(--body);margin-right:auto;text-transform:uppercase}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--headline);color:var(--bg);
+    font-size:11px;letter-spacing:.16em;text-transform:uppercase;padding:8px 16px;opacity:0;transition:opacity .2s;z-index:20}
+  .toast.show{opacity:1}
+  .note{margin-top:16px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--inactive);line-height:1.9}
+  @media (prefers-reduced-motion:reduce){.cell.enter{animation:none}}
+  @media (max-width:560px){.controls{gap:16px}.brand svg{height:20px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 261 50" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Iverson">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M193.253 0C204.045 8.06023e-06 213.101 6.35976 216.808 15.5867V1.06395H231.78L244.357 19.2814V1.06395H260.86V48.9345H246.087L233.311 30.3847V48.9345H216.808V34.4113C213.101 43.6384 204.045 49.9982 193.253 49.9982C184.523 49.9982 176.929 45.836 172.383 39.3608C169.772 45.7319 163.025 49.9982 154.523 49.9982C147.733 49.9982 142.491 48.2532 138.799 44.7401L141.339 48.9345H121.908L114.655 35.5041V48.9345H98.1518V1.06395H120.843C128.083 1.06395 133.888 4.56209 136.53 9.9344C139.24 3.91602 145.744 0 154.057 0C162.774 1.65868e-05 168.963 3.52381 171.358 10.0395L157.65 16.6217C157.184 14.8266 155.92 13.6963 154.19 13.6963C152.926 13.6963 151.927 14.4277 151.927 15.4915C151.927 16.4223 152.526 16.9542 153.857 17.1537L158.781 17.9515C162.63 18.5614 165.759 19.7743 168.129 21.5521C169.789 9.21414 180.263 0 193.253 0ZM136.67 23.3349C135.298 26.2843 132.987 28.6527 130.026 30.2517L135.41 39.1433L148.667 32.7781C149.532 35.1052 151.329 36.3019 154.057 36.3019C155.787 36.3019 157.051 35.5041 157.051 34.2409C157.051 33.443 156.519 33.1106 155.188 32.9111L150.53 32.1133C143.624 30.8252 138.916 27.8182 136.67 23.3349ZM193.253 16.6217C188.595 16.6217 184.935 20.2786 184.935 24.9992C184.935 29.7197 188.595 33.3765 193.253 33.3765C197.911 33.3765 201.571 29.7197 201.571 24.9992C201.571 20.2786 197.911 16.6217 193.253 16.6217ZM114.655 20.744H117.649C119.712 20.744 121.043 19.2813 121.043 17.3532C121.043 15.3586 119.712 13.8959 117.649 13.8959H114.655V20.744Z" fill="currentColor"/>
+        <path d="M16.503 1.06395H34.3676L41.0221 28.3235L47.743 1.06395H96.7737V14.3613H80.5369V18.2176H95.4428V31.5149H80.5369V35.6371H96.7737V48.9345H64.0339V7.32912L51.1367 48.9345H30.9073L16.503 2.25795V48.9334H0V1.06281H16.503V1.06395Z" fill="currentColor"/>
+      </svg>
+      <div class="rule"></div>
+      <div class="eyebrow">Micrographic Builder 3000</div>
+    </div>
+    <div class="meta">
+      <div><b>Generative System</b></div>
+      <div>Built To Outlast</div>
+    </div>
+  </header>
+
+  <div class="console">
+    <div class="chead">
+      <span class="model">MB-3000</span>
+      <span class="eyebrow">Micrographic Builder</span>
+      <span class="status" id="status">MODE CORE · 12 MARKS</span>
+    </div>
+    <div class="crow">
+      <div class="knob" id="knob-cx"></div>
+      <div class="knob" id="knob-sw"></div>
+      <div class="cdiv"></div>
+      <div class="ctl">
+        <label>Mode</label>
+        <div class="seg" id="mode">
+          <button data-v="core" aria-pressed="true">Core</button>
+          <button data-v="rigid">Rigid</button>
+          <button data-v="playful">Playful</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <label>Ticks</label>
+        <div class="seg" id="ticks">
+          <button data-v="0">Off</button>
+          <button data-v="0.5" aria-pressed="true">Low</button>
+          <button data-v="1">Full</button>
+        </div>
+      </div>
+    </div>
+    <div class="crow">
+      <div class="ctl">
+        <label>Count</label>
+        <div class="seg" id="count">
+          <button data-v="6">6</button>
+          <button data-v="12" aria-pressed="true">12</button>
+          <button data-v="24">24</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <label>Export Size · 8-grid</label>
+        <div class="seg" id="size">
+          <button data-v="24">24</button>
+          <button data-v="32">32</button>
+          <button data-v="48" aria-pressed="true">48</button>
+          <button data-v="64">64</button>
+          <button data-v="96">96</button>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <button class="ghost" id="sheet">Download Sheet</button>
+      <button class="primary" id="gen">Generate</button>
+    </div>
+  </div>
+
+  <div class="fieldbar">
+    <span class="eyebrow">Preview</span>
+    <div class="seg" id="preview">
+      <button data-v="fit" aria-pressed="true">Fit</button>
+      <button data-v="64">64</button>
+      <button data-v="48">48</button>
+      <button data-v="32">32</button>
+      <button data-v="24">24</button>
+      <button data-v="16">16</button>
+    </div>
+    <span class="hint">Actual px · click a mark for actions</span>
+  </div>
+
+  <div class="field">
+    <span class="tick tr"></span><span class="tick bl"></span>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="strip" id="strip">
+    <div class="strip-head">
+      <span class="eyebrow">Strip Set <span id="setCount">0 / 4</span></span>
+      <div class="strip-actions">
+        <button class="ghost" id="stripClear">Clear</button>
+        <button class="primary" id="stripExport">Export Strip</button>
+      </div>
+    </div>
+    <div class="strip-slots" id="stripSlots"></div>
+  </div>
+
+  <div class="note">
+    Click a mark to inspect, copy, or download · <b style="color:var(--body);font-weight:400">+</b> adds it to the strip set (up to 4) ·
+    Pin (●) keeps a mark through the next generate · Exports are sized to your 8px-grid value</div>
+</div>
+
+<div class="scrim" id="scrim" role="dialog" aria-modal="true" aria-label="Mark inspector">
+  <div class="insp">
+    <div class="big" id="ibig"></div>
+    <div class="bar">
+      <span class="sid" id="isid">SEED</span>
+      <button class="ghost" id="iadd">Add to Strip</button>
+      <button class="ghost" id="ipin">Pin</button>
+      <button class="ghost" id="icopy">Copy SVG</button>
+      <button class="ghost" id="idl">Download</button>
+      <button class="ghost" id="iclose">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const S = 240, C = 120, GP = 0x9E3779B1 >>> 0;
+const $ = (id) => document.getElementById(id);
+
+/* ---- seeded RNG ---- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
+const pick=(r,a)=>a[Math.floor(r()*a.length)];
+const chance=(r,p)=>r()<p;
+const snap=(v,g=4)=>Math.round(v/g)*g;
+
+/* ---- primitives (centered, no stroke attrs; wrapper applies them) ---- */
+const circle=(r)=>`<circle cx="${C}" cy="${C}" r="${r}"/>`;
+const rings=(r,n,gap)=>{let s="";for(let i=0;i<n;i++)s+=circle(r-i*gap);return s;};
+const square=(h)=>`<rect x="${C-h}" y="${C-h}" width="${2*h}" height="${2*h}"/>`;
+const diamond=(h)=>`<polygon points="${C},${C-h} ${C+h},${C} ${C},${C+h} ${C-h},${C}"/>`;
+const triDown=(h)=>`<polygon points="${C-h},${C-h} ${C+h},${C-h} ${C},${C+h}"/>`;
+const hexagon=(r)=>{let p=[];for(let i=0;i<6;i++){const a=Math.PI/180*(60*i-90);p.push(`${(C+r*Math.cos(a)).toFixed(1)},${(C+r*Math.sin(a)).toFixed(1)}`);}return `<polygon points="${p.join(' ')}"/>`;};
+const vline=(y1,y2)=>`<line x1="${C}" y1="${y1}" x2="${C}" y2="${y2}"/>`;
+const cross=(h)=>`<line x1="${C-h}" y1="${C}" x2="${C+h}" y2="${C}"/><line x1="${C}" y1="${C-h}" x2="${C}" y2="${C+h}"/>`;
+const chevDown=(h,yTop,d)=>`<polyline points="${C-h},${yTop} ${C},${yTop+d} ${C+h},${yTop}"/>`;
+const chevUp=(h,yBot,d)=>`<polyline points="${C-h},${yBot} ${C},${yBot-d} ${C+h},${yBot}"/>`;
+const dot=(rd)=>`<circle cx="${C}" cy="${C}" r="${rd}" fill="var(--mark)" stroke="none"/>`;
+function cornerTicks(h,len){const cs=[[-1,-1],[1,-1],[1,1],[-1,1]];let s="";for(const [sx,sy] of cs){const x=C+sx*h,y=C+sy*h;s+=`<line x1="${x}" y1="${y}" x2="${x+sx*len}" y2="${y+sy*len}"/>`;}return s;}
+function cardinalTicks(r,len){return `<line x1="${C}" y1="${C-r}" x2="${C}" y2="${C-r-len}"/><line x1="${C}" y1="${C+r}" x2="${C}" y2="${C+r+len}"/><line x1="${C-r}" y1="${C}" x2="${C-r-len}" y2="${C}"/><line x1="${C+r}" y1="${C}" x2="${C+r+len}" y2="${C}"/>`;}
+const triUp=(h)=>`<polygon points="${C-h},${C+h} ${C+h},${C+h} ${C},${C-h}"/>`;
+const octagon=(r)=>{let p=[];for(let i=0;i<8;i++){const a=Math.PI/180*(45*i-22.5);p.push(`${(C+r*Math.cos(a)).toFixed(1)},${(C+r*Math.sin(a)).toFixed(1)}`);}return `<polygon points="${p.join(' ')}"/>`;};
+const lens=(rx,ry)=>`<ellipse cx="${C}" cy="${C}" rx="${rx}" ry="${ry}"/>`;
+function spokes(r,n,inner){let s="";for(let i=0;i<n;i++){const a=Math.PI/180*(360/n*i-90);s+=`<line x1="${(C+inner*Math.cos(a)).toFixed(1)}" y1="${(C+inner*Math.sin(a)).toFixed(1)}" x2="${(C+r*Math.cos(a)).toFixed(1)}" y2="${(C+r*Math.sin(a)).toFixed(1)}"/>`;}return s;}
+function ringTicks(r,n,len){let s="";for(let i=0;i<n;i++){const a=Math.PI/180*(360/n*i-90);s+=`<line x1="${(C+r*Math.cos(a)).toFixed(1)}" y1="${(C+r*Math.sin(a)).toFixed(1)}" x2="${(C+(r+len)*Math.cos(a)).toFixed(1)}" y2="${(C+(r+len)*Math.sin(a)).toFixed(1)}"/>`;}return s;}
+function ordinalTicks(r,len){let s="";for(const a0 of [45,135,225,315]){const a=Math.PI/180*a0;s+=`<line x1="${(C+r*Math.cos(a)).toFixed(1)}" y1="${(C+r*Math.sin(a)).toFixed(1)}" x2="${(C+(r+len)*Math.cos(a)).toFixed(1)}" y2="${(C+(r+len)*Math.sin(a)).toFixed(1)}"/>`;}return s;}
+function dotsRing(r,rd,k,start){const pos=[[0,-1],[1,0],[0,1],[-1,0]];let s="";if(k>=4){for(const [dx,dy] of pos)s+=`<circle cx="${C+dx*r}" cy="${C+dy*r}" r="${rd}" fill="var(--mark)" stroke="none"/>`;return s;}for(let i=0;i<k;i++){const [dx,dy]=pos[(start+(k===2?i*2:i))%4];s+=`<circle cx="${C+dx*r}" cy="${C+dy*r}" r="${rd}" fill="var(--mark)" stroke="none"/>`;}return s;}
+
+/* ---- expanded vocabulary (Y2K / systematic) ---- */
+function star4(R,w){const p=[[0,-R],[w,-w],[R,0],[w,w],[0,R],[-w,w],[-R,0],[-w,-w]].map(([x,y])=>`${(C+x).toFixed(1)},${(C+y).toFixed(1)}`);return `<polygon points="${p.join(' ')}"/>`;}
+function globe(rx,ry,mer,par){let s=`<ellipse cx="${C}" cy="${C}" rx="${rx}" ry="${ry}"/>`;for(let i=1;i<mer;i++){const f=Math.abs(Math.cos(Math.PI*i/mer));s+=`<ellipse cx="${C}" cy="${C}" rx="${(rx*f).toFixed(1)}" ry="${ry}"/>`;}for(let j=1;j<par;j++){const yy=-ry+2*ry*j/par,w=rx*Math.sqrt(Math.max(0,1-(yy/ry)**2));s+=`<line x1="${(C-w).toFixed(1)}" y1="${(C+yy).toFixed(1)}" x2="${(C+w).toFixed(1)}" y2="${(C+yy).toFixed(1)}"/>`;}return s;}
+function atom(rx,ry,n){let s="";for(let i=0;i<n;i++){s+=`<g transform="rotate(${(180/n*i).toFixed(1)} ${C} ${C})"><ellipse cx="${C}" cy="${C}" rx="${rx}" ry="${ry}"/></g>`;}return s;}
+function chevrons(n,h,depth,gap){let s="";const x0=C-(n-1)*gap/2;for(let i=0;i<n;i++){const x=x0+i*gap;s+=`<polyline points="${(x-depth).toFixed(1)},${C-h} ${(x+depth).toFixed(1)},${C} ${(x-depth).toFixed(1)},${C+h}"/>`;}return s;}
+function gem(R){const ty=C-R*0.45,tw=R*0.45;let s=`<polygon points="${C},${C-R} ${C+R},${C} ${C},${C+R} ${C-R},${C}"/>`;s+=`<line x1="${(C-tw).toFixed(1)}" y1="${ty.toFixed(1)}" x2="${(C+tw).toFixed(1)}" y2="${ty.toFixed(1)}"/>`;s+=`<line x1="${(C-tw).toFixed(1)}" y1="${ty.toFixed(1)}" x2="${(C-R).toFixed(1)}" y2="${C}"/>`;s+=`<line x1="${(C+tw).toFixed(1)}" y1="${ty.toFixed(1)}" x2="${(C+R).toFixed(1)}" y2="${C}"/>`;s+=`<line x1="${(C-tw).toFixed(1)}" y1="${ty.toFixed(1)}" x2="${C}" y2="${C+R}"/>`;s+=`<line x1="${(C+tw).toFixed(1)}" y1="${ty.toFixed(1)}" x2="${C}" y2="${C+R}"/>`;return s;}
+function sunburst(R,n){return spokes(R,n,snap(R*0.12));}
+function cone(n,rxMax,ry,spread){let s="";for(let i=0;i<n;i++){const f=i/(n-1),rx=rxMax*(1-f*0.85),cx=C-spread+2*spread*f,ryy=ry*(1-f*0.45);s+=`<ellipse cx="${cx.toFixed(1)}" cy="${C}" rx="${Math.max(1,rx).toFixed(1)}" ry="${ryy.toFixed(1)}"/>`;}return s;}
+function cascade(R,n){let s="";for(let i=0;i<n;i++){const rr=R*(1-i/n),cy=C+R-rr;s+=`<circle cx="${C}" cy="${cy.toFixed(1)}" r="${rr.toFixed(1)}"/>`;}return s;}
+function layeredDiamonds(w,h,n,vgap){let s="";const y0=C-(n-1)*vgap/2;for(let i=0;i<n;i++){const cy=y0+i*vgap;s+=`<polygon points="${C},${(cy-h).toFixed(1)} ${(C+w).toFixed(1)},${cy.toFixed(1)} ${C},${(cy+h).toFixed(1)} ${(C-w).toFixed(1)},${cy.toFixed(1)}"/>`;}return s;}
+function eye(R,off,rd){return `<circle cx="${C}" cy="${(C-off).toFixed(1)}" r="${R}"/><circle cx="${C}" cy="${(C+off).toFixed(1)}" r="${R}"/><circle cx="${C}" cy="${C}" r="${(R*0.3).toFixed(1)}"/><circle cx="${C}" cy="${C}" r="${rd}" fill="var(--mark)" stroke="none"/>`;}
+function gridInCircle(R,divs){let s=circle(R);for(let i=1;i<divs;i++){const off=-R+2*R*i/divs,w=Math.sqrt(Math.max(0,R*R-off*off));s+=`<line x1="${(C+off).toFixed(1)}" y1="${(C-w).toFixed(1)}" x2="${(C+off).toFixed(1)}" y2="${(C+w).toFixed(1)}"/>`;s+=`<line x1="${(C-w).toFixed(1)}" y1="${(C+off).toFixed(1)}" x2="${(C+w).toFixed(1)}" y2="${(C+off).toFixed(1)}"/>`;}return s;}
+
+/* ---- composition: build a mark from a seed, per Mode ---- */
+function buildMark(seed,opts){
+  const r=mulberry32(seed), L=opts.complexity, tp=opts.ticks, mode=opts.mode||"core";
+  const dotR=snap(opts.stroke*0.8+2,1);
+  let parts=[], rot=0;
+  const cardT=(R)=>parts.push(cardinalTicks(R,snap(12+r()*8)));
+  const ordT=(R)=>parts.push(ordinalTicks(R,snap(12+r()*8)));
+  const cornT=(H)=>parts.push(cornerTicks(H,snap(14+r()*8)));
+
+  if(mode==="core"){
+    // built from Iverson's existing micrographics + refined registration set — rigid, centered, on-brand
+    const fam=pick(r,["target","crosshair","tickDiamond","bowtie","cradle","layered","sparkle","atom","cascade","eye"]);
+    if(fam==="target"){const R=snap(60+r()*20),n=2+Math.floor(r()*2);parts.push(rings(R,n,snap(16+r()*6)));if(chance(r,tp))cardT(R);if(chance(r,.6))parts.push(dot(dotR));}
+    else if(fam==="crosshair"){const R=snap(54+r()*14);parts.push(circle(R));parts.push(cross(snap(R+12+r()*10)));if(chance(r,.7))parts.push(circle(snap(R*0.4)));parts.push(dot(dotR));if(chance(r,tp))cardT(R);}
+    else if(fam==="tickDiamond"){const H=snap(56+r()*16);parts.push(diamond(H));if(L>=2&&chance(r,.5))parts.push(diamond(snap(H*0.5)));if(chance(r,.6))parts.push(dot(dotR));cornT(H);}
+    else if(fam==="bowtie"){const H=snap(54+r()*14);parts.push(square(H));parts.push(chevDown(snap(H*0.55),C-H+snap(8),snap(H*0.5)));parts.push(chevUp(snap(H*0.55),C+H-snap(8),snap(H*0.5)));if(chance(r,tp))cornT(H);}
+    else if(fam==="cradle"){const R=snap(36+r()*10);parts.push(circle(R));parts.push(chevDown(snap(R*1.4),C+R+snap(14),snap(R*0.8)));parts.push(vline(C-R-snap(8),C+R+snap(24)));if(chance(r,.5))parts.push(dot(dotR));}
+    else if(fam==="layered"){const w=snap(38+r()*12),h=snap(13+r()*5);parts.push(layeredDiamonds(w,h,3,snap(h*1.7)));if(chance(r,tp))cardT(72);}
+    else if(fam==="sparkle"){const R=snap(56+r()*14);parts.push(circle(R));parts.push(star4(snap(R*0.6),snap(R*0.12)));if(chance(r,tp))(chance(r,.5)?cardT(R):ordT(R));}
+    else if(fam==="atom"){const rx=snap(56+r()*14),ry=snap(28+r()*8);parts.push(atom(rx,ry,pick(r,[2,3])));if(chance(r,.6))parts.push(dot(dotR));}
+    else if(fam==="cascade"){const R=snap(54+r()*14);parts.push(cascade(R,pick(r,[3,4])));}
+    else {const R=snap(38+r()*8);parts.push(eye(R,snap(R*0.5),dotR));}
+  }
+  else if(mode==="rigid"){
+    // maximum system: circle/square fields, orthogonal divisions, cardinal ticks, no rotation
+    const fam=pick(r,["gridCircle","quartered","concentric","squareGrid","ringCross","divided","orbit"]);
+    if(fam==="gridCircle"){const R=snap(58+r()*14);parts.push(gridInCircle(R,pick(r,[2,3,4])));if(chance(r,tp))cardT(R);}
+    else if(fam==="quartered"){const R=snap(56+r()*14);parts.push(circle(R));parts.push(cross(R));if(L>=2&&chance(r,.6))parts.push(circle(snap(R*0.5)));if(chance(r,.6))parts.push(dot(dotR));}
+    else if(fam==="concentric"){const R=snap(56+r()*14),n=2+Math.floor(r()*2);parts.push(rings(R,n,snap(R/(n+1))));cardT(R);if(chance(r,.7))parts.push(dot(dotR));}
+    else if(fam==="squareGrid"){const H=snap(52+r()*14),d=pick(r,[2,3]);parts.push(square(H));for(let i=1;i<d;i++){const o=-H+2*H*i/d;parts.push(`<line x1="${(C+o).toFixed(1)}" y1="${C-H}" x2="${(C+o).toFixed(1)}" y2="${C+H}"/>`);parts.push(`<line x1="${C-H}" y1="${(C+o).toFixed(1)}" x2="${C+H}" y2="${(C+o).toFixed(1)}"/>`);}if(chance(r,.5))parts.push(dot(dotR));}
+    else if(fam==="ringCross"){const R=snap(54+r()*12);parts.push(circle(R));parts.push(cross(snap(R*0.8)));parts.push(ringTicks(R,pick(r,[8,12]),snap(7)));if(chance(r,.6))parts.push(dot(dotR));}
+    else if(fam==="divided"){const R=snap(56+r()*12);parts.push(circle(R));const k=pick(r,[1,2]);for(let i=0;i<k;i++){const yy=(k===1?0:(i?R*0.5:-R*0.5)),w=Math.sqrt(Math.max(0,R*R-yy*yy));parts.push(`<line x1="${(C-w).toFixed(1)}" y1="${(C+yy).toFixed(1)}" x2="${(C+w).toFixed(1)}" y2="${(C+yy).toFixed(1)}"/>`);}if(chance(r,.5))parts.push(dot(dotR));}
+    else {const R=snap(54+r()*12);parts.push(circle(R));parts.push(dotsRing(R,dotR,pick(r,[1,2,4]),Math.floor(r()*4)));parts.push(dot(dotR));if(chance(r,tp))cardT(R);}
+  }
+  else {
+    // playful: Y2K / acid wireframes — sparkles, globes, atoms, sunbursts, chevrons, gems
+    const fam=pick(r,["sparkle","globe","atom","sunburst","chevrons","gem","cone","cascade","target"]);
+    if(fam==="sparkle"){const R=snap(62+r()*18);parts.push(star4(R,snap(R*0.16)));if(chance(r,.5))parts.push(star4(snap(R*0.4),snap(R*0.1)));if(chance(r,.4))parts.push(circle(R));}
+    else if(fam==="globe"){const sphere=chance(r,.5),rx=sphere?snap(62+r()*12):snap(76+r()*8),ry=sphere?rx:snap(36+r()*10);parts.push(globe(rx,ry,pick(r,[4,5,6]),pick(r,[3,4,5])));}
+    else if(fam==="atom"){const rx=snap(72+r()*12),ry=snap(26+r()*10);parts.push(atom(rx,ry,pick(r,[3,4,5])));if(chance(r,.6))parts.push(dot(dotR));}
+    else if(fam==="sunburst"){const R=snap(64+r()*16);parts.push(sunburst(R,pick(r,[20,24,32,40])));if(chance(r,.5))parts.push(circle(snap(R*0.18)));parts.push(dot(dotR));}
+    else if(fam==="chevrons"){const n=pick(r,[2,3,4]);parts.push(chevrons(n,snap(38+r()*14),snap(20+r()*8),snap(24+r()*6)));if(chance(r,.3))rot=pick(r,[-90,90,0,0]);}
+    else if(fam==="gem"){parts.push(gem(snap(60+r()*16)));}
+    else if(fam==="cone"){parts.push(cone(pick(r,[5,6,7]),snap(38+r()*10),snap(52+r()*12),snap(48+r()*12)));}
+    else if(fam==="cascade"){parts.push(cascade(snap(64+r()*14),pick(r,[4,5,6])));}
+    else {const R=snap(56+r()*14),n=2+Math.floor(r()*2);parts.push(rings(R,n,snap(14+r()*8)));if(chance(r,tp))ordT(R);parts.push(dot(dotR));}
+    if(chance(r,.3)) rot+=pick(r,[-10,-6,6,10]);
+  }
+
+  let inner=parts.join("");
+  if(rot){inner=`<g transform="rotate(${rot} ${C} ${C})">${inner}</g>`;}
+  return inner;
+}
+
+/* ---- svg wrappers ---- */
+function markInner(seed,opts){return `<g fill="none" stroke="var(--mark)" stroke-width="${opts.stroke}" stroke-linecap="round" stroke-linejoin="round">${buildMark(seed,opts)}</g>`;}
+function liveSvg(seed,opts){return `<svg viewBox="0 0 ${S} ${S}" xmlns="http://www.w3.org/2000/svg">${markInner(seed,opts)}</svg>`;}
+function exportSvg(seed,opts,size){ // standalone, resolved color, transparent bg, 8px-grid size
+  size=size||state.size;
+  const g=`<g fill="none" stroke="#F5F5F5" stroke-width="${opts.stroke}" stroke-linecap="round" stroke-linejoin="round">${buildMark(seed,opts).replace(/var\(--mark\)/g,"#F5F5F5")}</g>`;
+  return `<svg viewBox="0 0 ${S} ${S}" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+}
+const hex=(n)=>("00000000"+(n>>>0).toString(16)).slice(-8).toUpperCase();
+
+/* ---- state + render ---- */
+const state={cells:[],opts:{complexity:3,stroke:5,ticks:.5,mode:"core"},count:12,size:48,preview:"fit",set:[],animate:false};
+function newBase(){return (Math.random()*4294967296)>>>0;}
+
+function generate(){
+  const base=newBase(); let k=0;
+  const next=[];
+  for(let i=0;i<state.count;i++){
+    const prev=state.cells[i];
+    if(prev&&prev.pinned) next.push({seed:prev.seed,pinned:true});
+    else { next.push({seed:(base + (k*GP))>>>0,pinned:false}); k++; }
+  }
+  state.cells=next; state.animate=true; render();
+}
+function render(){
+  const grid=$("grid");
+  const mini = state.preview!=="fit";
+  if(mini){
+    const px=state.preview, tile=px+24;
+    grid.className="grid mini";
+    grid.style.gridTemplateColumns=`repeat(auto-fill, ${tile}px)`;
+  }else{
+    const cols=state.count===6?3:(state.count===24?6:4);
+    grid.className="grid";
+    grid.style.gridTemplateColumns=`repeat(${cols},1fr)`;
+  }
+  grid.innerHTML="";
+  state.cells.forEach((c,i)=>{
+    const selected=state.set.some(it=>it.seed===c.seed);
+    const cell=document.createElement("div");
+    cell.tabIndex=0;
+    if(mini){
+      const px=state.preview;
+      cell.className="cell mini"+(selected?" issel":"")+(state.animate?" enter":"");
+      cell.style.animationDelay=(i*14)+"ms";
+      cell.style.width=cell.style.height=(px+24)+"px";
+      cell.title=hex(c.seed)+(selected?"  · in strip":"");
+      cell.innerHTML=`<div class="mk" style="width:${px}px;height:${px}px">${liveSvg(c.seed,state.opts)}</div>`;
+    }else{
+      cell.className="cell"+(state.animate?" enter":"");
+      cell.style.animationDelay=(i*22)+"ms";
+      cell.innerHTML=liveSvg(c.seed,state.opts)
+        +`<button class="sel${selected?" on":""}" title="Add to strip">${selected?"\u2713":"+"}</button>`
+        +`<span class="sid">${hex(c.seed)}</span>`
+        +`<button class="pin${c.pinned?" on":""}" title="Pin">●</button>`;
+      cell.querySelector(".pin").addEventListener("click",(e)=>{e.stopPropagation();c.pinned=!c.pinned;e.target.classList.toggle("on",c.pinned);});
+      cell.querySelector(".sel").addEventListener("click",(e)=>{e.stopPropagation();toggleSet(c.seed);});
+    }
+    cell.addEventListener("click",(e)=>{ if(e.target.classList.contains("pin")||e.target.classList.contains("sel")) return; openInspector(i); });
+    cell.addEventListener("keydown",(e)=>{ if(e.key==="Enter"||e.key===" "){e.preventDefault();openInspector(i);} });
+    grid.appendChild(cell);
+  });
+  state.animate=false;
+}
+
+/* ---- strip set ---- */
+function toggleSet(seed){
+  const i=state.set.findIndex(it=>it.seed===seed);
+  if(i>=0){ state.set.splice(i,1); }
+  else{
+    if(state.set.length>=4){ toast("Strip is full (4)"); return; }
+    state.set.push({seed,opts:Object.assign({},state.opts)}); // snapshot look at selection time
+  }
+  render(); renderStrip();
+}
+function renderStrip(){
+  $("setCount").textContent=state.set.length+" / 4";
+  const wrap=$("stripSlots"); wrap.innerHTML="";
+  for(let i=0;i<4;i++){
+    const it=state.set[i], slot=document.createElement("div");
+    if(it){
+      slot.className="slot filled";
+      slot.innerHTML=liveSvg(it.seed,it.opts)+`<button class="rm" title="Remove">×</button>`;
+      slot.querySelector(".rm").addEventListener("click",()=>{state.set.splice(i,1);render();renderStrip();});
+    }else{
+      slot.className="slot"; slot.innerHTML=`<span class="ph">Empty</span>`;
+    }
+    wrap.appendChild(slot);
+  }
+}
+function exportStrip(){
+  if(!state.set.length){ toast("Select up to 4 marks first"); return; }
+  const size=state.size, gap=Math.max(8,snap(size/3,8)), n=state.set.length;
+  const w=n*size+(n-1)*gap, h=size; let body="";
+  state.set.forEach((it,i)=>{
+    const x=i*(size+gap), sc=size/S;
+    const inner=buildMark(it.seed,it.opts).replace(/var\(--mark\)/g,"#F5F5F5");
+    body+=`<g transform="translate(${x},0) scale(${sc})"><g fill="none" stroke="#F5F5F5" stroke-width="${it.opts.stroke}" stroke-linecap="round" stroke-linejoin="round">${inner}</g></g>`;
+  });
+  download(`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`,"iverson-strip.svg");
+}
+
+let inspI=-1;
+function openInspector(i){
+  inspI=i; const c=state.cells[i];
+  $("ibig").innerHTML=liveSvg(c.seed,state.opts);
+  $("isid").textContent="SEED "+hex(c.seed);
+  $("ipin").textContent=c.pinned?"Unpin":"Pin";
+  $("iadd").textContent=state.set.some(it=>it.seed===c.seed)?"In Strip ✓":"Add to Strip";
+  $("scrim").classList.add("open");
+}
+function closeInspector(){$("scrim").classList.remove("open");inspI=-1;}
+
+/* ---- export ---- */
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),1400);}
+async function copyText(str){
+  try{ await navigator.clipboard.writeText(str); toast("SVG copied"); }
+  catch(e){
+    const ta=document.createElement("textarea");ta.value=str;ta.style.position="fixed";ta.style.opacity="0";
+    document.body.appendChild(ta);ta.select();
+    try{document.execCommand("copy");toast("SVG copied");}catch(_){toast("Copy blocked — select & copy");}
+    ta.remove();
+  }
+}
+function download(str,name){
+  try{
+    const blob=new Blob([str],{type:"image/svg+xml"}); const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000); toast("Downloaded");
+  }catch(e){ copyText(str); toast("Download blocked — copied instead"); }
+}
+function downloadSheet(){
+  const cols=state.count===6?3:(state.count===24?6:4), rows=Math.ceil(state.count/cols), pad=40, cellS=240;
+  const w=cols*cellS+(cols+1)*pad, h=rows*cellS+(rows+1)*pad;
+  let body="";
+  state.cells.forEach((c,i)=>{
+    const cx=pad+(i%cols)*(cellS+pad), cy=pad+Math.floor(i/cols)*(cellS+pad);
+    const inner=buildMark(c.seed,state.opts).replace(/var\(--mark\)/g,"#F5F5F5");
+    body+=`<g transform="translate(${cx},${cy})"><g fill="none" stroke="#F5F5F5" stroke-width="${state.opts.stroke}" stroke-linecap="round" stroke-linejoin="round">${inner}</g></g>`;
+  });
+  const svg=`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg"><rect width="${w}" height="${h}" fill="#070707"/>${body}</svg>`;
+  download(svg,"iverson-micrographic-sheet.svg");
+}
+
+/* ---- wire up ---- */
+/* ---- knob encoder: a micrographic dial that controls a value ---- */
+function makeKnob(host,{label,unit,min,max,step,value,onChange}){
+  let val=value;
+  const A0=-135, A1=135; // sweep
+  host.innerHTML=`<svg class="dial" viewBox="0 0 52 52" tabindex="0" role="slider"
+    aria-label="${label}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${val}"></svg>
+    <div class="kmeta"><span class="klabel">${label}</span><span class="kval"></span><span class="kunit">${unit||""}</span></div>`;
+  const svg=host.querySelector(".dial"), kval=host.querySelector(".kval");
+  const cx=26, cy=26, R=18;
+  function ang(v){return A0+(v-min)/(max-min)*(A1-A0);}
+  function ticks(){let s="";const n=(max-min)/step;for(let i=0;i<=n;i++){const a=Math.PI/180*(ang(min+i*step)-90);const r0=R+3,r1=R+7;s+=`<line x1="${(cx+r0*Math.cos(a)).toFixed(1)}" y1="${(cy+r0*Math.sin(a)).toFixed(1)}" x2="${(cx+r1*Math.cos(a)).toFixed(1)}" y2="${(cy+r1*Math.sin(a)).toFixed(1)}" stroke="var(--inactive)" stroke-width="1.5"/>`;}return s;}
+  function draw(){
+    const a=Math.PI/180*(ang(val)-90);
+    const ix=cx+R*Math.cos(a), iy=cy+R*Math.sin(a);
+    svg.innerHTML=`${ticks()}
+      <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="currentColor" stroke-width="2"/>
+      <line x1="${cx}" y1="${cy}" x2="${ix.toFixed(1)}" y2="${iy.toFixed(1)}" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="${cx}" cy="${cy}" r="2.4" fill="currentColor"/>`;
+    kval.textContent=val;
+    svg.setAttribute("aria-valuenow",val);
+  }
+  function set(v){v=Math.max(min,Math.min(max,Math.round(v/step)*step));if(v!==val){val=v;draw();onChange(val);}else draw();}
+  draw();
+  let dragging=false,startY=0,startVal=0;
+  svg.addEventListener("pointerdown",e=>{dragging=true;startY=e.clientY;startVal=val;svg.setPointerCapture(e.pointerId);e.preventDefault();});
+  svg.addEventListener("pointermove",e=>{if(!dragging)return;const dy=startY-e.clientY;set(startVal+Math.round(dy/14)*step);});
+  svg.addEventListener("pointerup",()=>{dragging=false;});
+  svg.addEventListener("wheel",e=>{e.preventDefault();set(val+(e.deltaY<0?step:-step));},{passive:false});
+  svg.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowRight"){e.preventDefault();set(val+step);}else if(e.key==="ArrowDown"||e.key==="ArrowLeft"){e.preventDefault();set(val-step);}});
+  return {set,get:()=>val};
+}
+function updateStatus(){const m=(state.opts.mode||"core").toUpperCase();$("status").textContent=`MODE ${m} · ${state.count} MARKS`;}
+makeKnob($("knob-cx"),{label:"Complexity",unit:"layers",min:1,max:4,step:1,value:state.opts.complexity,onChange:v=>{state.opts.complexity=v;render();}});
+makeKnob($("knob-sw"),{label:"Stroke",unit:"weight",min:2,max:9,step:1,value:state.opts.stroke,onChange:v=>{state.opts.stroke=v;render();}});
+function seg(id,fn){ const el=$(id); el.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;[...el.children].forEach(x=>x.setAttribute("aria-pressed","false"));b.setAttribute("aria-pressed","true");fn(b.dataset.v);}); }
+seg("ticks",v=>{state.opts.ticks=+v;render();});
+seg("mode",v=>{state.opts.mode=v;updateStatus();render();});
+seg("count",v=>{state.count=+v;updateStatus();generate();});
+seg("size",v=>{state.size=+v;});
+seg("preview",v=>{state.preview=(v==="fit")?"fit":+v;render();});
+$("stripExport").addEventListener("click",exportStrip);
+$("stripClear").addEventListener("click",()=>{state.set=[];render();renderStrip();});
+$("gen").addEventListener("click",generate);
+$("sheet").addEventListener("click",downloadSheet);
+$("icopy").addEventListener("click",()=>copyText(exportSvg(state.cells[inspI].seed,state.opts)));
+$("idl").addEventListener("click",()=>download(exportSvg(state.cells[inspI].seed,state.opts),"iverson-mark-"+hex(state.cells[inspI].seed)+".svg"));
+$("ipin").addEventListener("click",()=>{const c=state.cells[inspI];c.pinned=!c.pinned;$("ipin").textContent=c.pinned?"Unpin":"Pin";render();});
+$("iadd").addEventListener("click",()=>{const c=state.cells[inspI];toggleSet(c.seed);$("iadd").textContent=state.set.some(it=>it.seed===c.seed)?"In Strip ✓":"Add to Strip";});
+$("iclose").addEventListener("click",closeInspector);
+$("scrim").addEventListener("click",e=>{if(e.target===$("scrim"))closeInspector();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeInspector();});
+
+updateStatus();
+generate();
+renderStrip();
+</script>
+</body>
+</html>
